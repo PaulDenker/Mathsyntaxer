@@ -8,26 +8,32 @@
 Обозначение переменных будет компромиссном между желанием и здравым смыслом.
 '''
 
-class Sack:
-    '''
-    Объекты этого класса - слова. Тупиковые ветки синтаксического графа.
-    '''
+class Dummsack:
+
     def __init__(self, eltern = None):
-        self.eltern = eltern
+        self.eltern  = eltern
         self.inhalt = str()
         self.gefullt_flag = False
 
     @property
     def ist_gefullt(self):
-        #Проверка наполненности.
         return self.gefullt_flag
 
     def __call__(self, symbol):
+        if not self.ist_gefullt:
+            if symbol == ' ':
+                if self.inhalt != '':
+                    self.gefullt_flag = True
+                    return
+            else:
+                self.inhalt += symbol
+                return
+
+
+class Klugsack(Dummsack):
+
+    def __call__(self, symbol):
         #Кушаем символы и реагируем на стоп-символы.
-        if self.ist_gefullt:
-            idx = self.eltern.kindidx(self)
-            self.eltern.kinder[idx+1](symbol)
-            return
         if not self.ist_gefullt:
             if symbol == ' ':
                 if self.inhalt != '':
@@ -42,34 +48,36 @@ class Sack:
             else:
                 self.inhalt += symbol
                 return
-                
-
-    '''
-    Буду рекусивно по цепочке передавать символ, пока он не найдёт свободное место.
-    '''
-
-    def sicht(self):
-        #Выводим содержимое.
-        return self.inhalt
-
-
 
 class Sum:
     def __init__(self, eltern = None):
         self.eltern = eltern
-        self.kinder = [Sack(self)]
+        self.kinder = [Klugsack(self)]
         self.binder = list()
+        self.hungerkind = self.kinder[0]#голодная ветка
         self.gefullt_flag = False
 
     def __call__(self, symbol):
-        self.kinder[0](symbol)
-        print(self.kinder)
+        
+        self.hungerkind(symbol)
+
+    @property
+    def inhalt(self):
+        inhalt_list = []
+        for kind, bind in zip(self.kinder, self.binder):
+            inhalt_list.append(kind.inhalt)
+            inhalt_list.append(bind)
+        inhalt_list.append(self.kinder[-1].inhalt)
+        return ' '.join(inhalt_list)
+        
 
     def neukind(self):
-        self.kinder.append(Sack(self))
+        self.kinder.append(Klugsack(self))
+        self.hungerkind = self.kinder[-1]
 
     def neubind(self, bindsymbol):
         self.binder.append(bindsymbol)
+        
 
     def kindidx(self, kind):
         return next((i for i, c in enumerate(self.kinder) if c is kind), None)
@@ -81,5 +89,7 @@ sum = Sum()
 while True:
     x = input()
     sum(x)
+    print(sum.inhalt)
+
 
 
