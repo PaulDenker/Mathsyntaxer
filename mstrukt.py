@@ -1,18 +1,8 @@
-
-
-'''
-Задача этого модуля в том чтобы перехватывая символы формировать из них разметку latex.
-Так, чтобы это было возможно быстрее.
-
-Мне нравится немецкий, а ещё есть желание сопротивляться экспансии английского языка.
-Обозначение переменных будет компромиссном между желанием и здравым смыслом.
-'''
-
-class Dummsack:
-
-    def __init__(self, eltern = None):
-        self.eltern  = eltern
-        self.inhalt = str()
+class Sack:
+    def __init__(self, eltern=None):
+        self.STOP_SYMBOL = ' '
+        self.eltern = eltern
+        self.inhalt = ''
         self.gefullt_flag = False
 
     @property
@@ -20,76 +10,68 @@ class Dummsack:
         return self.gefullt_flag
 
     def __call__(self, symbol):
-        if not self.ist_gefullt:
-            if symbol == ' ':
-                if self.inhalt != '':
-                    self.gefullt_flag = True
-                    return
-            else:
-                self.inhalt += symbol
-                return
+        if self.gefullt_flag:
+            return             
+        self.inhalt += symbol
+
+    def stop_verhalten(self):
+        if self.inhalt:
+            self.gefullt_flag = True
 
 
-class Klugsack(Dummsack):
-
-    def __call__(self, symbol):
-        #Кушаем символы и реагируем на стоп-символы.
-        if not self.ist_gefullt:
-            if symbol == ' ':
-                if self.inhalt != '':
-                    self.gefullt_flag = True
-                    return
-            if symbol in '+-':
-                if self.inhalt != '':
-                    self.gefullt_flag = True
-                    self.eltern.neukind()
-                    self.eltern.neubind(symbol)
-                    return
-            else:
-                self.inhalt += symbol
-                return
-
-class Sum:
-    def __init__(self, eltern = None):
+class Summe:
+    def __init__(self, eltern=None):
+        self.STOP_SYMBOL = ' '
         self.eltern = eltern
-        self.kinder = [Klugsack(self)]
-        self.binder = list()
-        self.hungerkind = self.kinder[0]#голодная ветка
+        self.kinder = []
+        self.binder = []
         self.gefullt_flag = False
+        self.neukind()
 
     def __call__(self, symbol):
-        
+        if self.gefullt_flag:
+            return
+        if symbol == self.STOP_SYMBOL: self.stop_verhalten()
+        elif symbol in '+-': self.ziehen_verhalten(symbol)
+        else: self.hunger_verhalten(symbol)
+
+    def stop_verhalten(self):
+        self.hungerkind.stop_verhalten()
+        if all(kind.ist_gefullt for kind in self.kinder):
+            self.gefullt_flag = True
+
+    def ziehen_verhalten(self, symbol):
+        if self.hungerkind.inhalt != '':
+            self.hungerkind.gefullt_flag = True
+            self.neukind()
+            self.neubind(symbol)
+
+    def hunger_verhalten(self, symbol):
         self.hungerkind(symbol)
 
     @property
     def inhalt(self):
-        inhalt_list = []
-        for kind, bind in zip(self.kinder, self.binder):
-            inhalt_list.append(kind.inhalt)
-            inhalt_list.append(bind)
-        inhalt_list.append(self.kinder[-1].inhalt)
-        return ' '.join(inhalt_list)
-        
+        teile = [self.kinder[0].inhalt]
+        for i in range(1, len(self.kinder)):
+            bind = self.binder[i - 1] if i - 1 < len(self.binder) else ''
+            teile.append(f' {bind} ' if bind else ' ')
+            teile.append(self.kinder[i].inhalt)
+        return ''.join(teile).strip()
 
     def neukind(self):
-        self.kinder.append(Klugsack(self))
+        self.kinder.append(Sack(self))
         self.hungerkind = self.kinder[-1]
 
     def neubind(self, bindsymbol):
         self.binder.append(bindsymbol)
-        
-
-    def kindidx(self, kind):
-        return next((i for i, c in enumerate(self.kinder) if c is kind), None)
 
 
-
-    
-sum = Sum()
 while True:
-    x = input()
-    sum(x)
-    print(sum.inhalt)
-
-
-
+    try:
+        s = input()
+    except EOFError:
+        break
+    ausdruck = Summe()
+    for symbol in s:
+        ausdruck(symbol)
+    print(f'|{ausdruck.inhalt}|',ausdruck.gefullt_flag)
