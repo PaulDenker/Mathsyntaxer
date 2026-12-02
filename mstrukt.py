@@ -13,10 +13,18 @@ class Sack:
         if self.gefullt_flag:
             return             
         self.inhalt += symbol
+        self.reflex()
 
     def stop_verhalten(self):
         if self.inhalt:
             self.gefullt_flag = True
+
+    def reflex(self):
+        if self.inhalt[-1] == '*':
+            self.inhalt = self.inhalt[:-1]
+            self.gefullt_flag = True
+            obj = Produckt(self.eltern, self)
+            self.eltern.austausch_kind(self, obj)
 
 
 class Summe:
@@ -25,6 +33,7 @@ class Summe:
         self.eltern = eltern
         self.kinder = []
         self.binder = []
+        self.ziehen_symb = '+-'
         self.gefullt_flag = False
         self.neukind()
 
@@ -32,8 +41,12 @@ class Summe:
         if self.gefullt_flag:
             return
         if symbol == self.STOP_SYMBOL: self.stop_verhalten()
-        elif symbol in '+-': self.ziehen_verhalten(symbol)
+        elif symbol in self.ziehen_symb: self.ziehen_verhalten(symbol)
         else: self.hunger_verhalten(symbol)
+
+    @property
+    def ist_gefullt(self):
+        return self.gefullt_flag
 
     def stop_verhalten(self):
         self.hungerkind.stop_verhalten()
@@ -58,12 +71,27 @@ class Summe:
             teile.append(self.kinder[i].inhalt)
         return ''.join(teile).strip()
 
-    def neukind(self):
-        self.kinder.append(Sack(self))
+    def neukind(self, kind = None):
+        kind = Sack(self)
+        self.kinder.append(kind)
         self.hungerkind = self.kinder[-1]
 
     def neubind(self, bindsymbol):
         self.binder.append(bindsymbol)
+
+    def austausch_kind(self, kind, obj):
+        i = self.kinder.index(kind)
+        self.kinder[i] = obj
+        if self.hungerkind is kind:
+            self.hungerkind = self.kinder[i]  
+        
+class Produckt(Summe):
+    def __init__(self, eltern=None, bereits_kind = None):
+        super().__init__(eltern)
+        self.ziehen_symb = '*'
+        self.kinder[0] = bereits_kind
+        self.neukind()
+        self.neubind('*')
 
 
 while True:
@@ -74,4 +102,4 @@ while True:
     ausdruck = Summe()
     for symbol in s:
         ausdruck(symbol)
-    print(f'|{ausdruck.inhalt}|',ausdruck.gefullt_flag)
+    print(f'|{ausdruck.inhalt}|')
