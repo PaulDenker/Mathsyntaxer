@@ -20,9 +20,12 @@ class Sack:
     def __call__(self, symbol):
         self.symbol = symbol
         if self.ist_gefullt: return
-        if symbol == self.STOP_SYMBOL and self.inhalt:
-            self.ist_gefullt = True
-            return
+        if symbol == self.STOP_SYMBOL:
+            if self.inhalt:
+                self.ist_gefullt = True
+                return
+            else:
+                return
         if not self.inhalt and symbol == '-':
             self.sgn = '-'
             return
@@ -38,6 +41,9 @@ class Sack:
             self.eltern.austausch_kind(self, ansteller)
         elif self.inhalt == 'prod':
             ansteller = Prod(self.eltern, self.sgn)
+            self.eltern.austausch_kind(self, ansteller)
+        elif self.inhalt == '(':
+            ansteller = Klammern(self.eltern, self.sgn)
             self.eltern.austausch_kind(self, ansteller)
 
 
@@ -92,6 +98,31 @@ class Prod(Summe):
             else: teile.append(kind.inhalt)
         return '*'.join(teile)
 
+class Klammern:
+    def __init__(self, eltern = None, sgn = '+'):
+        self.STOP_SYMBOL = ')'
+        self.eltern = eltern
+        self.sgn = sgn
+        self.ist_gefullt = False
+        self.kinder = Sack(self)
+
+    def __call__(self, symbol):
+        if self.ist_gefullt:
+            return
+        if self.kinder.ist_gefullt:
+            if symbol == self.STOP_SYMBOL:
+                self.ist_gefullt = True
+                return
+        self.kinder(symbol)
+
+    @property
+    def inhalt(self):
+        return f'({self.kinder.inhalt})'
+
+    def austausch_kind(self, kind, ansteller_obj):
+        self.kinder = ansteller_obj
+
+
         
 while True:
     try:
@@ -101,4 +132,4 @@ while True:
     ausdruck = Stamm()
     for symbol in s:
         ausdruck(symbol)
-    print(f'|{ausdruck.kinder.inhalt}|')
+    print(ausdruck.kinder.inhalt)
