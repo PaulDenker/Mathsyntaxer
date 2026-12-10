@@ -38,29 +38,45 @@ class Sack(PreSack):
     def __call__(self, symbol):
         self.symbol = symbol
         if self.ist_gefullt: return
-        if symbol == self.STOP_SYMBOL:
+        if self.stop_dienst(): return
+        if self.sgn_dienst(): return
+        self._inhalt += symbol
+    
+    def stop_dienst(self):
+        if self.symbol == self.STOP_SYMBOL:
             if self._inhalt:
                 self.ist_gefullt = True
-                return
+                self.reflex()
+                return True
             else:
-                return
-        if not self._inhalt and symbol == '-':
+                return True
+        return False
+
+    def sgn_dienst(self):
+        if not self._inhalt and self.symbol == '-':
             self.sgn = '-'
-            return
+            return True
         if not self._inhalt and symbol == '+':
-            return
-        self._inhalt += symbol
-        self.reflex()
+            return True
+        return False
 
 
     def reflex(self):
-        if self._inhalt == 'sm':
-            ansteller = Summe(self.eltern, self.sgn)
-            self.eltern.austausch_kind(self, ansteller)
-        elif self._inhalt == 'pr':
-            ansteller = Produkt(self.eltern, self.sgn)
-            self.eltern.austausch_kind(self, ansteller)
-        elif self._inhalt == '(':
+        kommand_dct = {
+            'sm': Summe,
+            'pr': Produkt
+        }
+        for kommand_name in ['sm', 'pr']:
+            if self._inhalt[:len(kommand_name)] == kommand_name:
+                cls = kommand_dct[kommand_name]
+                if self._inhalt.replace(kommand_name,'').isdigit():
+                    ansteller = cls(self.eltern, self.sgn)
+                    ansteller.arnitat = int(self._inhalt.replace(kommand_name,''))
+                    self.eltern.austausch_kind(self, ansteller)
+                else:
+                    ansteller = cls(self.eltern, self.sgn)
+                    self.eltern.austausch_kind(self, ansteller)
+        if self._inhalt == '(':
             ansteller = Klammern(self.eltern, self.sgn)
             self.eltern.austausch_kind(self, ansteller)
         elif self._inhalt == 'esm':
@@ -79,6 +95,7 @@ class Summe(PreSack):
     def __init__(self, eltern=None, sgn = '+'):
         super().__init__(eltern)
         self.sgn = sgn
+        self.arnitat = 20
         self.kinder = []
         self.neukind()
 
@@ -91,7 +108,12 @@ class Summe(PreSack):
             if symbol == self.STOP_SYMBOL:
                 self.ist_gefullt = True
                 return
-            else: self.neukind()
+            elif len(self.kinder) == self.arnitat:
+                self.ist_gefullt = True
+                self.eltern(symbol)
+                return
+            else:
+                self.neukind()
         self.hungerkind(symbol)
         self.mach_inhalt()
     
@@ -132,7 +154,6 @@ class Produkt(Summe):
         self._inhalt = '*'.join(teile)
 
 class Klammern(PreSack):
-    STOP_SYMBOL = ')'
     def __init__(self, eltern = None, sgn = '+'):
         super().__init__(eltern)
         self.sgn = sgn
@@ -141,9 +162,9 @@ class Klammern(PreSack):
     def __call__(self, symbol):
         if self.ist_gefullt:
             return
-        if symbol == self.STOP_SYMBOL:
-            self.kinder.ist_gefullt = True
+        if self.kinder.ist_gefullt:
             self.ist_gefullt = True
+            self.eltern(symbol)
             return
         self.kinder(symbol)
         self.mach_inhalt()
