@@ -23,26 +23,31 @@ class PreSack:
             return f' {self.sgn} {self._inhalt}'
 
     def faktor_inhalt(self):
-        if self.sgn == '-': return f'(-{self._inhalt})'
+        if self.sgn == '-': return f'-{self._inhalt}'
         else: return self._inhalt
 
     def inhalt(self):
         if self.sgn == '-': return f'-{self._inhalt}'
-        else: return f'{self._inhalt}'
+        else: return self._inhalt
 
 class Sack(PreSack):
     STOP_SYMBOL = ' '
     def __init__(self, eltern=None):
         super().__init__(eltern)
+        self.introstamm = None
+        self.roh_inhalt = ''
+        self.erstarrter_inhalt = ''
 
     def __call__(self, symbol):
         self.symbol = symbol
+        self.roh_inhalt += symbol
         if self.ist_gefullt: return
         if self.stop_dienst(): return
         if self.sgn_dienst(): return
-        self._inhalt += symbol
+        self.introspettion()
     
     def stop_dienst(self):
+        if self.introstamm: return False
         if self.symbol == self.STOP_SYMBOL:
             if self._inhalt:
                 self.ist_gefullt = True
@@ -56,17 +61,37 @@ class Sack(PreSack):
         if not self._inhalt and self.symbol == '-':
             self.sgn = '-'
             return True
-        if not self._inhalt and symbol == '+':
+        if not self._inhalt and self.symbol == '+':
             return True
         return False
+
+    def introspettion(self):
+        if self.symbol == '{' and not self.introstamm:
+            self.introstamm = Stamm()
+            self.erstarrter_inhalt = self._inhalt
+            return
+        
+        A = (self.roh_inhalt.count('{') == self.roh_inhalt.count('}'))
+        if self.symbol == '}' and A:
+            self.introstamm = None
+            self.erstarrter_inhalt = ''
+            return
+
+        if self.introstamm:
+            self.introstamm(self.symbol)
+            self._inhalt = self.erstarrter_inhalt + self.introstamm.kinder.inhalt()
+        else:
+            self._inhalt += self.symbol
+
 
 
     def reflex(self):
         kommand_dct = {
             'sm': Summe,
-            'pr': Produkt
+            'pr': Produkt,
+            '(': Klammern
         }
-        for kommand_name in ['sm', 'pr']:
+        for kommand_name in list(kommand_dct.keys()):
             if self._inhalt[:len(kommand_name)] == kommand_name:
                 cls = kommand_dct[kommand_name]
                 if self._inhalt.replace(kommand_name,'').isdigit():
@@ -76,10 +101,7 @@ class Sack(PreSack):
                 else:
                     ansteller = cls(self.eltern, self.sgn)
                     self.eltern.austausch_kind(self, ansteller)
-        if self._inhalt == '(':
-            ansteller = Klammern(self.eltern, self.sgn)
-            self.eltern.austausch_kind(self, ansteller)
-        elif self._inhalt == 'esm':
+        if self._inhalt == 'esm':
             if isinstance(self.eltern,Summe):
                 self.eltern.abzien()
                 self.eltern('esm')
@@ -150,7 +172,7 @@ class Produkt(Summe):
         super().__init__(eltern, sgn)
 
     def mach_inhalt(self):
-        teile = [kind.faktor_inhalt() for kind in self.kinder]
+        teile = [kind.inhalt() for kind in self.kinder]
         self._inhalt = '*'.join(teile)
 
 class Klammern(PreSack):
