@@ -1,6 +1,6 @@
 class Stamm:
     def __init__(self):
-        self.kinder = Linie(self)
+        self.kinder = Text(self)
 
     def __call__(self, symbol):
         self.kinder(symbol)
@@ -8,9 +8,11 @@ class Stamm:
     def austausch_kind(self, kind, ansteller_obj):
         self.kinder = ansteller_obj
 
-class Linie:
+class Absatz:
     STOP_SYMBOL = '\n'
     def __init__(self, eltern=None):
+        self.eltern = eltern
+        self.symbol = ''
         self._inhalt = ''
         self.ist_gefullt = False
 
@@ -19,6 +21,7 @@ class Linie:
 
     def __call__(self, symbol):
         self.symbol = symbol
+        if self.ist_gefullt: return
         if self.stop_dienst(): return
         self._inhalt += symbol
 
@@ -26,18 +29,72 @@ class Linie:
         if self.symbol == self.STOP_SYMBOL:
             if self._inhalt:
                 self.ist_gefullt = True
+                self.reflex()
                 return True
             else:
                 return True
         return False
 
-class PreSack:
-    def __init__(self, eltern = None):
-        self.eltern = eltern
-        self.symbol = ''
+    def reflex(self):
+        if self._inhalt[:3] == 'etx':
+            if isinstance(self.eltern,Text):
+                self.eltern.abzien()
+                self.eltern('etx')
+
+
+class Text(Absatz):
+    STOP_SYMBOL = 'etx'
+    def __init__(self, eltern=None):
+        super().__init__(eltern)
+        self.kinder = []
+        self.neukind()
+
+    def __call__(self, symbol):
+            self.symbol = symbol
+            if self.ist_gefullt:
+                return
+            self.gefullt_prufung()
+            if not self.hungerkind:
+                if symbol == self.STOP_SYMBOL:
+                    self.ist_gefullt = True
+                    return
+                else:
+                    self.neukind()
+            self.hungerkind(symbol)
+            self.mach_inhalt()
+        
+    def gefullt_prufung(self):
+        if self.symbol == self.STOP_SYMBOL:
+            self.hungerkind.ist_gefullt = True
+            self.hungerkind = None
+        if all(kind.ist_gefullt for kind in self.kinder):
+            self.hungerkind = None
+    
+    def mach_inhalt(self):
+        teile = []
+        for i in range(len(self.kinder)):
+            teile.append(self.kinder[i].inhalt())
+        self._inhalt = r'\n'.join(teile)
+    
+    def neukind(self):
+        kind = Absatz(self)
+        self.kinder.append(kind)
+        self.hungerkind = self.kinder[-1]
+    
+    def austausch_kind(self, kind, obj):
+        i = self.kinder.index(kind)
+        self.kinder[i] = obj
+        if self.hungerkind is kind:
+            self.hungerkind = self.kinder[i]
+    
+    def abzien(self):
+        self.kinder.pop()
+
+class PreSack(Absatz):
+    STOP_SYMBOL = None
+    def __init__(self, eltern=None):
+        super().__init__(eltern)
         self.sgn = '+'
-        self._inhalt = ''
-        self.ist_gefullt = False
 
     def summand_inhalt(self, position):
         if position == 0:

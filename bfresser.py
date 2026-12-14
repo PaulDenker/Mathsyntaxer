@@ -1,6 +1,5 @@
 import sys, tty, termios, time, select, os, atexit
 
-import mstrukt
 from mstrukt import Stamm
 
 class TerminalKeyTrigger:
