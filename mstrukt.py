@@ -1,12 +1,35 @@
 class Stamm:
     def __init__(self):
-        self.kinder = Sack(self)
+        self.kinder = Linie(self)
 
     def __call__(self, symbol):
         self.kinder(symbol)
 
     def austausch_kind(self, kind, ansteller_obj):
         self.kinder = ansteller_obj
+
+class Linie:
+    STOP_SYMBOL = '\n'
+    def __init__(self, eltern=None):
+        self._inhalt = ''
+        self.ist_gefullt = False
+
+    def inhalt(self):
+        return self._inhalt
+
+    def __call__(self, symbol):
+        self.symbol = symbol
+        if self.stop_dienst(): return
+        self._inhalt += symbol
+
+    def stop_dienst(self):
+        if self.symbol == self.STOP_SYMBOL:
+            if self._inhalt:
+                self.ist_gefullt = True
+                return True
+            else:
+                return True
+        return False
 
 class PreSack:
     def __init__(self, eltern = None):
@@ -198,7 +221,7 @@ class Klammern(PreSack):
         self.kinder = ansteller_obj
 
 
-        
+'''      
 while True:
     try:
         s = input()
@@ -208,3 +231,4 @@ while True:
     for symbol in s:
         ausdruck(symbol)
     print(ausdruck.kinder.inhalt())
+'''
