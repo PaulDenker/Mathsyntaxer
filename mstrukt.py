@@ -1,6 +1,9 @@
 class Stamm:
-    def __init__(self):
-        self.kinder = Text(self)
+    def __init__(self, start_cls=None):
+        if not start_cls:
+            self.kinder = Absatz(self)
+        else:
+            self.kinder = start_cls(self)
 
     def __call__(self, symbol):
         self.kinder(symbol)
@@ -15,15 +18,19 @@ class Absatz:
         self.symbol = ''
         self._inhalt = ''
         self.ist_gefullt = False
+        self.introstamm = None
+        self.roh_inhalt = ''
+        self.erstarrter_inhalt = ''
 
     def inhalt(self):
         return self._inhalt
 
     def __call__(self, symbol):
         self.symbol = symbol
+        self.roh_inhalt += symbol
         if self.ist_gefullt: return
         if self.stop_dienst(): return
-        self._inhalt += symbol
+        self.introspektion()
 
     def stop_dienst(self):
         if self.symbol == self.STOP_SYMBOL:
@@ -36,10 +43,32 @@ class Absatz:
         return False
 
     def reflex(self):
+        if self._inhalt[:3] == 'tx':
+            ansteller = Text(self.eltern)
+            self.eltern.austausch_kind(self, ansteller)
         if self._inhalt[:3] == 'etx':
             if isinstance(self.eltern,Text):
                 self.eltern.abzien()
                 self.eltern('etx')
+
+    def introspektion(self):
+        if self.symbol == '$' and not self.introstamm:
+            self.introstamm = Stamm(Sack)
+            self.erstarrter_inhalt = self._inhalt
+            return
+            
+        A = (self.roh_inhalt.count('$')%2 == 0)
+        if self.symbol == '$' and A:
+            self.introstamm = None
+            self.erstarrter_inhalt = ''
+            return
+    
+        if self.introstamm:
+            self.introstamm(self.symbol)
+            self._inhalt = self.erstarrter_inhalt + f'${self.introstamm.kinder.inhalt()}$'
+        else:
+            self._inhalt += self.symbol
+        
 
 
 class Text(Absatz):
@@ -114,9 +143,6 @@ class Sack(PreSack):
     STOP_SYMBOL = ' '
     def __init__(self, eltern=None):
         super().__init__(eltern)
-        self.introstamm = None
-        self.roh_inhalt = ''
-        self.erstarrter_inhalt = ''
 
     def __call__(self, symbol):
         self.symbol = symbol
@@ -124,7 +150,7 @@ class Sack(PreSack):
         if self.ist_gefullt: return
         if self.stop_dienst(): return
         if self.sgn_dienst(): return
-        self.introspettion()
+        self.introspektion()
     
     def stop_dienst(self):
         if self.introstamm: return False
@@ -145,9 +171,9 @@ class Sack(PreSack):
             return True
         return False
 
-    def introspettion(self):
+    def introspektion(self):
         if self.symbol == '{' and not self.introstamm:
-            self.introstamm = Stamm()
+            self.introstamm = Stamm(Sack)
             self.erstarrter_inhalt = self._inhalt
             return
         
@@ -167,6 +193,7 @@ class Sack(PreSack):
 
     def reflex(self):
         kommand_dct = {
+            'kpr': KurzProdukt,
             'sm': Summe,
             'pr': Produkt,
             '(': Klammern
@@ -186,7 +213,7 @@ class Sack(PreSack):
                 self.eltern.abzien()
                 self.eltern('esm')
         elif self._inhalt == 'epr':
-            if isinstance(self.eltern,Produkt):
+            if isinstance(self.eltern,Produkt) or isinstance(self.eltern,KurzProdukt):
                 self.eltern.abzien()
                 self.eltern('epr')
 
@@ -253,7 +280,16 @@ class Produkt(Summe):
 
     def mach_inhalt(self):
         teile = [kind.inhalt() for kind in self.kinder]
-        self._inhalt = '*'.join(teile)
+        self._inhalt = ' \\cdot '.join(teile)
+
+class KurzProdukt(Produkt):
+    STOP_SYMBOL = 'epr'
+    def __init__(self, eltern=None, sgn='+'):
+        super().__init__(eltern, sgn)
+
+    def mach_inhalt(self):
+        teile = [kind.inhalt() for kind in self.kinder]
+        self._inhalt = ''.join(teile)
 
 class Klammern(PreSack):
     def __init__(self, eltern = None, sgn = '+'):
