@@ -194,8 +194,10 @@ class Sack(PreSack):
     def reflex(self):
         kommand_dct = {
             'kpr': KurzProdukt,
+            'gl':Gleiheit,
             'sm': Summe,
             'pr': Produkt,
+            'fr': Fraction,
             '(': Klammern
         }
         for kommand_name in list(kommand_dct.keys()):
@@ -272,6 +274,32 @@ class Summe(PreSack):
 
     def abzien(self):
         self.kinder.pop()
+
+class Gleiheit(Summe):
+    STOP_SYMBOL = 'egl'
+    def __init__(self, eltern=None, sgn='+'):
+        super().__init__(eltern, sgn)
+
+    def mach_inhalt(self):
+        teile = []
+        for i in range(len(self.kinder)):
+            teile.append(self.kinder[i].inhalt())
+        self._inhalt = ' = '.join(teile)
+    
+
+class Fraction(Summe):
+    STOP_SYMBOL = 'efr'
+    def __init__(self, eltern=None, sgn='+'):
+        super().__init__(eltern, sgn)
+        self.arnitat = 2
+
+    def mach_inhalt(self):
+        zahler = self.kinder[0].inhalt()
+        nenner = ''
+        if len(self.kinder) > 1 and self.kinder[1]:
+            nenner = self.kinder[1].inhalt()
+        self._inhalt = ' \\frac{'+zahler+'}{'+nenner+'} '
+
 
 class Produkt(Summe):
     STOP_SYMBOL = 'epr'
