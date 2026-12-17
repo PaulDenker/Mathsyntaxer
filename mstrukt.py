@@ -1,3 +1,5 @@
+from lexer import Lexer
+
 class Stamm:
     def __init__(self, start_cls=None):
         if not start_cls:
@@ -15,12 +17,14 @@ class Absatz:
     STOP_SYMBOL = '\n'
     def __init__(self, eltern=None):
         self.eltern = eltern
+        self.sgn = ''
         self.symbol = ''
         self._inhalt = ''
         self.ist_gefullt = False
         self.introstamm = None
         self.roh_inhalt = ''
         self.erstarrter_inhalt = ''
+        self.lexer = Lexer(self, schlussel)
 
     def inhalt(self):
         return self._inhalt
@@ -29,6 +33,8 @@ class Absatz:
         self.symbol = symbol
         self.roh_inhalt += symbol
         if self.ist_gefullt: return
+        #self.lexer.reflex()
+        if self.sgn_dienst(): return
         if self.stop_dienst(): return
         self.introspektion()
 
@@ -36,20 +42,14 @@ class Absatz:
         if self.symbol == self.STOP_SYMBOL:
             if self._inhalt:
                 self.ist_gefullt = True
-                self.reflex()
+                self.lexer.reflex()
                 return True
             else:
                 return True
         return False
 
-    def reflex(self):
-        if self._inhalt[:3] == 'tx':
-            ansteller = Text(self.eltern)
-            self.eltern.austausch_kind(self, ansteller)
-        if self._inhalt[:3] == 'etx':
-            if isinstance(self.eltern,Text):
-                self.eltern.abzien()
-                self.eltern('etx')
+    def sgn_dienst(self):
+        return False
 
     def introspektion(self):
         if self.symbol == '$' and not self.introstamm:
@@ -73,7 +73,7 @@ class Absatz:
 
 class Text(Absatz):
     STOP_SYMBOL = 'etx'
-    def __init__(self, eltern=None):
+    def __init__(self, eltern=None, sgn = ''):
         super().__init__(eltern)
         self.kinder = []
         self.neukind()
@@ -123,7 +123,6 @@ class PreSack(Absatz):
     STOP_SYMBOL = None
     def __init__(self, eltern=None):
         super().__init__(eltern)
-        self.sgn = '+'
 
     def summand_inhalt(self, position):
         if position == 0:
@@ -143,21 +142,14 @@ class Sack(PreSack):
     STOP_SYMBOL = ' '
     def __init__(self, eltern=None):
         super().__init__(eltern)
-
-    def __call__(self, symbol):
-        self.symbol = symbol
-        self.roh_inhalt += symbol
-        if self.ist_gefullt: return
-        if self.stop_dienst(): return
-        if self.sgn_dienst(): return
-        self.introspektion()
+        self.sgn = '+'
     
     def stop_dienst(self):
         if self.introstamm: return False
         if self.symbol == self.STOP_SYMBOL:
             if self._inhalt:
                 self.ist_gefullt = True
-                self.reflex()
+                self.lexer.reflex()
                 return True
             else:
                 return True
@@ -166,8 +158,6 @@ class Sack(PreSack):
     def sgn_dienst(self):
         if not self._inhalt and self.symbol == '-':
             self.sgn = '-'
-            return True
-        if not self._inhalt and self.symbol == '+':
             return True
         return False
 
@@ -190,39 +180,8 @@ class Sack(PreSack):
             self._inhalt += self.symbol
 
 
-
-    def reflex(self):
-        kommand_dct = {
-            'kpr': KurzProdukt,
-            'gl':Gleiheit,
-            'sm': Summe,
-            'pr': Produkt,
-            'fr': Fraction,
-            '(': Klammern
-        }
-        for kommand_name in list(kommand_dct.keys()):
-            if self._inhalt[:len(kommand_name)] == kommand_name:
-                cls = kommand_dct[kommand_name]
-                if self._inhalt.replace(kommand_name,'').isdigit():
-                    ansteller = cls(self.eltern, self.sgn)
-                    ansteller.arnitat = int(self._inhalt.replace(kommand_name,''))
-                    self.eltern.austausch_kind(self, ansteller)
-                else:
-                    ansteller = cls(self.eltern, self.sgn)
-                    self.eltern.austausch_kind(self, ansteller)
-        if self._inhalt == 'esm':
-            if isinstance(self.eltern,Summe):
-                self.eltern.abzien()
-                self.eltern('esm')
-        elif self._inhalt == 'epr':
-            if isinstance(self.eltern,Produkt) or isinstance(self.eltern,KurzProdukt):
-                self.eltern.abzien()
-                self.eltern('epr')
-
-
-
 class Summe(PreSack):
-    STOP_SYMBOL = 'esm'
+    STOP_SYMBOL = 'es'
     def __init__(self, eltern=None, sgn = '+'):
         super().__init__(eltern)
         self.sgn = sgn
@@ -276,7 +235,7 @@ class Summe(PreSack):
         self.kinder.pop()
 
 class Gleiheit(Summe):
-    STOP_SYMBOL = 'egl'
+    STOP_SYMBOL = 'e='
     def __init__(self, eltern=None, sgn='+'):
         super().__init__(eltern, sgn)
 
@@ -302,7 +261,7 @@ class Fraction(Summe):
 
 
 class Produkt(Summe):
-    STOP_SYMBOL = 'epr'
+    STOP_SYMBOL = 'elp'
     def __init__(self, eltern=None, sgn='+'):
         super().__init__(eltern, sgn)
 
@@ -311,7 +270,7 @@ class Produkt(Summe):
         self._inhalt = ' \\cdot '.join(teile)
 
 class KurzProdukt(Produkt):
-    STOP_SYMBOL = 'epr'
+    STOP_SYMBOL = 'ep'
     def __init__(self, eltern=None, sgn='+'):
         super().__init__(eltern, sgn)
 
@@ -341,8 +300,33 @@ class Klammern(PreSack):
     def austausch_kind(self, kind, ansteller_obj):
         self.kinder = ansteller_obj
 
+class Schlussel:
 
-'''      
+    def __init__(self):
+        class Einschub:
+            def __init__(self, cls, ist_start, ist_ziehbar):
+                self.ist_start = ist_start
+                self.ist_ziehbar = ist_ziehbar
+                self.cls = cls
+        self.dct = {
+            'es': Einschub(Summe, False, False),
+            's': Einschub(Summe, True, True),
+            'ep': Einschub(KurzProdukt, False, False),
+            'p': Einschub(KurzProdukt, True, True),
+            'elp': Einschub(Produkt, False, False),
+            'lp': Einschub(Produkt, True, True),
+            'e=': Einschub(Gleiheit, False, False),
+            '=': Einschub(Gleiheit, True, True),
+            '/': Einschub(Fraction, True, False),
+            '(': Einschub(Klammern, True, False),
+            'etx': Einschub(Text,False, False),
+            'tx': Einschub(Text, True, False)
+        }
+
+
+schlussel = Schlussel()
+
+'''
 while True:
     try:
         s = input()

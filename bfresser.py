@@ -139,7 +139,6 @@ class Buchstaber:
     def reprint(self):
         text = self.roh
         self.printable = ''.join(c if c.isprintable() else ascii(c)[1:-1] for c in text)
-        self.printable = self.printable.replace(r'\n', ' ')
         self.markiert = ''.join(c if c.isprintable() else ascii(c)[1:-1] for c in self.markiert)
 
     def redraw(self):
