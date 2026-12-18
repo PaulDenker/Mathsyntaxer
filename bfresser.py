@@ -1,6 +1,7 @@
 import sys, tty, termios, time, select, os, atexit
 
 from mstrukt import Stamm
+from reihe import Reihe
 
 class TerminalKeyTrigger:
 
@@ -49,32 +50,17 @@ class Buchstaber:
     BACKSPACE = '\x7f'
     ESC = '\x1b'
     TAB = '\t'
+    CTRLA = '\x01'
     RAMA = 50
 
     def __init__(self, name=''):
         self.name = name
         self.mode = 'tiping'
         self.loop_flag = True
-        self.roh = str()
-        self.printable = str()
-        self.markiert = str()
-        #self.process()
-
-    @staticmethod
-    def tiping_algoritm(text):
-        stamm = Stamm()
-        for bst in text:
-            stamm(bst)
-        return stamm.kinder.inhalt()
-
+        self.reihe = Reihe()
 
     def get_aktuell(self):
-        text = self.markiert.replace(r' \n ','\n')
-        text = self.markiert.replace(r' \n','\n')
-        text = self.markiert.replace(r'\n ','\n')
-        text = self.markiert.replace(r'\n','\n')
-        text = text.replace('\\end','')
-        return text
+        return self.reihe.ergebnis
 
     @staticmethod
     def _read_char(fd):
@@ -97,7 +83,7 @@ class Buchstaber:
         fd = sys.stdin.fileno()
         old = termios.tcgetattr(fd)
         try:
-            tty.setraw(fd)
+            tty.setraw(fd, termios.TCSADRAIN)
             #ch = os.read(fd, 1)
             # читаем через os.read, не через sys.stdin
             ch = self._read_char(fd)
@@ -118,7 +104,7 @@ class Buchstaber:
         old = termios.tcgetattr(fd)
         end = time.monotonic() + seconds
         try:
-            tty.setraw(fd)
+            tty.setraw(fd, termios.TCSADRAIN)
             while True:
                 rest = end - time.monotonic()
                 if rest <= 0:
@@ -136,36 +122,31 @@ class Buchstaber:
         if len(text) > self.RAMA: result = self.name+text[-self.RAMA+len(self.name):]
         return result
 
-    def reprint(self):
-        text = self.roh
-        self.printable = ''.join(c if c.isprintable() else ascii(c)[1:-1] for c in text)
-        self.markiert = ''.join(c if c.isprintable() else ascii(c)[1:-1] for c in self.markiert)
-
     def redraw(self):
-        self.markiert = self.tiping_algoritm(self.roh)
-        self.reprint()
         sys.stdout.write("\r\033[2K")
-        sys.stdout.write(f"{self.ramer(self.printable)}\r\n")
+        sys.stdout.write(f"{self.ramer(self.reihe.lesbar)}\r\n")
         sys.stdout.write("\033[2K")
-        sys.stdout.write(f"{self.ramer(self.markiert)}\033[1A\r")
-        sys.stdout.write(f"{self.name}{self.ramer(self.printable)}\r")
+        sys.stdout.write(f"{self.ramer(self.reihe.flach_ergebnis)}\033[1A\r")
+        sys.stdout.write(f"{self.name}{self.ramer(self.reihe.lesbar)}\r")
 
-        
-        sys.stdout.write(f"\033[{len(self.name)+len(self.ramer(self.printable))}C")
+        sys.stdout.write(f"\033[{len(self.name)+len(self.ramer(self.reihe.lesbar))}C")
         sys.stdout.flush()
 
     def tiping_processor(self, char):
+        #print(ascii(char))
         if char == self.BACKSPACE:
-            self.roh = self.roh[:-1]
+            self.reihe.zuruckschlag()
         elif char == self.ESC:
             print("\033[2J\033[H")
             print('1 - show\n2 - send\ne - exit')
             self.mode = 'set'
             return
         elif char == self.ENTER:
-            self.roh += '\n'
+            self.reihe('\n')
+        elif char == self.CTRLA:
+            print('CTRLA')
         else:
-            self.roh += char
+            self.reihe(char)
         self.redraw()
 
 
@@ -180,9 +161,9 @@ class Buchstaber:
             self.redraw()
         elif char == '2':
             print("\033[2J\033[H")
+            print(self.get_aktuell())
             self.loop_flag = False
         elif char == 'e':
-            self.markiert = ''
             self.loop_flag = False
 
 
@@ -194,7 +175,7 @@ class Buchstaber:
             ch = self.get_key()
             if self.mode == 'tiping': self.tiping_processor(ch)
             if self.mode == 'set': self.modes_processor(ch)
-            if '\\end' in self.roh:
+            if '\\end' in self.reihe.roh:
                 print("\033[2J\033[H")
                 self.loop_flag = False
         return self.get_aktuell()

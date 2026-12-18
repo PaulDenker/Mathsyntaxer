@@ -103,7 +103,7 @@ class Text(Absatz):
         teile = []
         for i in range(len(self.kinder)):
             teile.append(self.kinder[i].inhalt())
-        self._inhalt = r'\n'.join(teile)
+        self._inhalt = '\n'.join(teile)
     
     def neukind(self):
         kind = Absatz(self)
@@ -181,7 +181,7 @@ class Sack(PreSack):
 
 
 class Summe(PreSack):
-    STOP_SYMBOL = 'es'
+    STOP_SYMBOL = ':s'
     def __init__(self, eltern=None, sgn = '+'):
         super().__init__(eltern)
         self.sgn = sgn
@@ -235,7 +235,7 @@ class Summe(PreSack):
         self.kinder.pop()
 
 class Gleiheit(Summe):
-    STOP_SYMBOL = 'e='
+    STOP_SYMBOL = ':gl'
     def __init__(self, eltern=None, sgn='+'):
         super().__init__(eltern, sgn)
 
@@ -261,7 +261,7 @@ class Fraction(Summe):
 
 
 class Produkt(Summe):
-    STOP_SYMBOL = 'elp'
+    STOP_SYMBOL = ':P'
     def __init__(self, eltern=None, sgn='+'):
         super().__init__(eltern, sgn)
 
@@ -270,7 +270,7 @@ class Produkt(Summe):
         self._inhalt = ' \\cdot '.join(teile)
 
 class KurzProdukt(Produkt):
-    STOP_SYMBOL = 'ep'
+    STOP_SYMBOL = ':p'
     def __init__(self, eltern=None, sgn='+'):
         super().__init__(eltern, sgn)
 
@@ -309,14 +309,14 @@ class Schlussel:
                 self.ist_ziehbar = ist_ziehbar
                 self.cls = cls
         self.dct = {
-            'es': Einschub(Summe, False, False),
-            's': Einschub(Summe, True, True),
-            'ep': Einschub(KurzProdukt, False, False),
-            'p': Einschub(KurzProdukt, True, True),
-            'elp': Einschub(Produkt, False, False),
-            'lp': Einschub(Produkt, True, True),
-            'e=': Einschub(Gleiheit, False, False),
-            '=': Einschub(Gleiheit, True, True),
+            ':s': Einschub(Summe, False, False),
+            's:': Einschub(Summe, True, True),
+            ':p': Einschub(KurzProdukt, False, False),
+            'p:': Einschub(KurzProdukt, True, True),
+            ':P': Einschub(Produkt, False, False),
+            'P:': Einschub(Produkt, True, True),
+            ':gl': Einschub(Gleiheit, False, False),
+            'gl:': Einschub(Gleiheit, True, True),
             '/': Einschub(Fraction, True, False),
             '(': Einschub(Klammern, True, False),
             'etx': Einschub(Text,False, False),
